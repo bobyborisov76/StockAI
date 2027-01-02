@@ -10,4 +10,4 @@ const market=document.getElementById('market'), stock=document.getElementById('s
 function refresh(){stock.replaceChildren();Object.keys(data[market.value]).forEach(n=>stock.add(new Option(n,n)));result.hidden=true;}
 market.onchange=refresh;stock.onchange=()=>result.hidden=true;refresh();
 document.getElementById('run').onclick=()=>{let a=data[market.value][stock.value],lo=Math.min(...a),hi=Math.max(...a);document.getElementById('name').textContent=stock.value;document.getElementById('price').textContent='Примерна цена: '+a[a.length-1];document.getElementById('line').setAttribute('points',a.map((v,i)=>`${i*48+6},${100-(v-lo)/(hi-lo||1)*90}`).join(' '));let change=(a[a.length-1]/a[0]-1)*100;document.getElementById('analysis').textContent='Промяна в примера: '+change.toFixed(1)+'%. Това е изчисление по примерни данни, не прогноза.';result.hidden=false;};
-</script></html>
+</html>
