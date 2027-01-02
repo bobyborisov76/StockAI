@@ -1,13 +1,212 @@
-<!doctype html><html lang="bg"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
-body{background:#101827;color:#eef3ff;font:16px system-ui;margin:0;padding:24px}h1{color:#71b4ff}button,select{font:inherit;padding:12px;border-radius:12px;border:1px solid #53657e;background:#24344b;color:white;margin:5px 0;width:100%}button{background:#225cc0}section{background:#1b293e;padding:16px;border-radius:16px;margin:16px 0}small{color:#b4c4da}svg{width:100%;height:auto}h2{font-size:20px}</style>
-<h1>📈 Stock AI</h1><small>Учебна версия · примерни данни</small>
-<section><label for="market">Пазар</label><select id="market"><option>САЩ</option><option>Европа</option></select><label for="stock">Компания</label><select id="stock"></select><button id="run">Покажи анализ</button></section>
-<section id="result" hidden><h2 id="name"></h2><p id="price"></p><svg viewBox="0 0 300 110"><polyline id="line" fill="none" stroke="#69b5ff" stroke-width="3" points=""/></svg><p id="analysis"></p></section>
-<small>Демонстрация с измислени цени. Няма връзка с борсата или обучен AI модел. Не е инвестиционна препоръка.</small>
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport"
+content="width=device-width, initial-scale=1">
+
+<style>
+body{
+background:#101827;
+color:#eef3ff;
+font-family:system-ui;
+padding:20px;
+margin:0;
+}
+h1{color:#71b4ff}
+section{
+background:#1b293e;
+padding:18px;
+border-radius:18px;
+margin:16px 0;
+}
+input,select,button{
+width:100%;
+box-sizing:border-box;
+padding:14px;
+margin:8px 0;
+border-radius:12px;
+border:1px solid #53657e;
+background:#24344b;
+color:white;
+font-size:16px;
+}
+button{
+background:#225cc0;
+cursor:pointer;
+}
+small{color:#b4c4da}
+svg{width:100%;height:auto}
+</style>
+</head>
+
+<body>
+
+<h1>📈 Stock AI</h1>
+<small>Alpha Vantage · Реални данни</small>
+
+<section>
+<label>Alpha Vantage API Key</label>
+<input id="api" type="password"
+placeholder="Въведи API ключа">
+
+<label>Пазар</label>
+<select id="market">
+<option value="US">САЩ</option>
+<option value="EU">Европа</option>
+</select>
+
+<label>Компания</label>
+<select id="stock"></select>
+
+<button id="run">Покажи анализ</button>
+</section>
+
+<section id="result" hidden>
+<h2 id="name"></h2>
+<h2 id="price"></h2>
+
+<svg viewBox="0 0 300 120">
+<polyline id="line" fill="none"
+stroke="#69b5ff" stroke-width="3"/>
+</svg>
+
+<p id="analysis"></p>
+<small id="date"></small>
+</section>
+
+<p id="status"></p>
+
+<small>
+Учебен анализ. Данните може да са със закъснение.
+Не е инвестиционна препоръка.
+</small>
+
 <script>
-const data={'САЩ':{'Apple (AAPL)':[100,103,101,105,107,106,110], 'NVIDIA (NVDA)':[80,82,86,84,89,87,92], 'Microsoft (MSFT)':[120,119,123,122,126,125,128]},'Европа':{'SAP (SAP.DE)':[90,92,91,94,93,96,98], 'ASML (ASML.AS)':[110,108,112,111,115,113,117], 'Airbus (AIR.PA)':[70,72,71,73,72,75,76]}};
-const market=document.getElementById('market'), stock=document.getElementById('stock'), result=document.getElementById('result');
-function refresh(){stock.replaceChildren();Object.keys(data[market.value]).forEach(n=>stock.add(new Option(n,n)));result.hidden=true;}
-market.onchange=refresh;stock.onchange=()=>result.hidden=true;refresh();
-document.getElementById('run').onclick=()=>{let a=data[market.value][stock.value],lo=Math.min(...a),hi=Math.max(...a);document.getElementById('name').textContent=stock.value;document.getElementById('price').textContent='Примерна цена: '+a[a.length-1];document.getElementById('line').setAttribute('points',a.map((v,i)=>`${i*48+6},${100-(v-lo)/(hi-lo||1)*90}`).join(' '));let change=(a[a.length-1]/a[0]-1)*100;document.getElementById('analysis').textContent='Промяна в примера: '+change.toFixed(1)+'%. Това е изчисление по примерни данни, не прогноза.';result.hidden=false;};
+const companies={
+US:{
+"Apple":"AAPL",
+"NVIDIA":"NVDA",
+"Microsoft":"MSFT",
+"Tesla":"TSLA",
+"Amazon":"AMZN",
+"Google":"GOOGL"
+},
+EU:{
+"SAP":"SAP.DEX",
+"Airbus":"AIR.PAR",
+"ASML":"ASML.AMS"
+}
+};
+
+const el=id=>document.getElementById(id);
+const market=el("market");
+const stock=el("stock");
+
+function refresh(){
+stock.replaceChildren();
+
+Object.entries(companies[market.value])
+.forEach(([name,symbol])=>{
+stock.add(new Option(name,symbol));
+});
+
+el("result").hidden=true;
+el("status").textContent="";
+}
+
+market.onchange=refresh;
+stock.onchange=()=>{
+el("result").hidden=true;
+};
+
+refresh();
+
+el("run").onclick=async()=>{
+const key=el("api").value.trim();
+const symbol=stock.value;
+
+if(!key){
+el("status").textContent=
+"Въведи API ключа.";
+return;
+}
+
+el("run").disabled=true;
+el("result").hidden=true;
+el("status").textContent="Зареждане...";
+
+try{
+const url=
+"https://www.alphavantage.co/query"+
+"?function=TIME_SERIES_DAILY"+
+"&symbol="+encodeURIComponent(symbol)+
+"&apikey="+encodeURIComponent(key);
+
+const response=await fetch(url);
+if(!response.ok) throw Error("HTTP error");
+
+const data=await response.json();
+
+if(data["Note"]||data["Information"]){
+throw Error("Лимит на API или ограничение на плана.");
+}
+
+const series=data["Time Series (Daily)"];
+if(!series){
+throw Error("Няма данни за този символ.");
+}
+
+const dates=Object.keys(series).sort().slice(-20);
+
+const prices=dates.map(d=>
+Number(series[d]["4. close"]));
+
+if(prices.length<2){
+throw Error("Недостатъчно данни.");
+}
+
+const last=prices[prices.length-1];
+const prev=prices[prices.length-2];
+const change=(last/prev-1)*100;
+
+const low=Math.min(...prices);
+const high=Math.max(...prices);
+const range=high-low||1;
+
+const points=prices.map((p,i)=>{
+const x=5+i*290/(prices.length-1);
+const y=110-(p-low)/range*100;
+return x+","+y;
+}).join(" ");
+
+el("name").textContent=
+stock.options[stock.selectedIndex].text;
+
+el("price").textContent=
+"Цена: "+last.toFixed(2);
+
+el("line").setAttribute("points",points);
+
+el("analysis").textContent=
+"Дневна промяна: "+
+(change>=0?"+":"")+
+change.toFixed(2)+"%";
+
+el("date").textContent=
+"Дата: "+dates[dates.length-1];
+
+el("result").hidden=false;
+el("status").textContent="Данните са заредени.";
+
+}catch(error){
+el("status").textContent=
+"Грешка: "+error.message;
+}finally{
+el("run").disabled=false;
+}
+};
+</script>
+
+</body>
 </html>
